@@ -1,0 +1,15 @@
+{"threadId":"thr_b","seq":1,"createdAt":1800000000000,"type":"turn/started","scope":{"kind":"turn","turnId":"tb1"},"data":{"providerThreadId":"p"}}
+{"threadId":"thr_c","seq":1,"createdAt":1800000001000,"type":"turn/started","scope":{"kind":"turn","turnId":"tc1"},"data":{"providerThreadId":"p"}}
+{"threadId":"thr_b","seq":2,"createdAt":1800000001000,"type":"item/started","scope":{"kind":"turn","turnId":"tb1"},"data":{"item":{"id":"i1","type":"commandExecution","command":"git status","status":"pending"}}}
+{"threadId":"thr_c","seq":2,"createdAt":1800000002000,"type":"item/started","scope":{"kind":"turn","turnId":"tc1"},"data":{"item":{"id":"a1","type":"toolCall","tool":"Agent","arguments":{"description":"Explore the repo"},"status":"pending"}}}
+{"threadId":"thr_b","seq":3,"createdAt":1800000003000,"type":"item/completed","scope":{"kind":"turn","turnId":"tb1"},"data":{"item":{"id":"i1","type":"commandExecution","command":"git status","status":"failed","exitCode":2,"error":"not a repo"}}}
+{"threadId":"thr_c","seq":3,"createdAt":1800000003000,"type":"turn/started","scope":{"kind":"turn","turnId":"tc2"},"data":{"providerThreadId":"p","parentToolCallId":"a1"}}
+{"threadId":"thr_b","seq":4,"createdAt":1800000004000,"type":"provider/error","scope":{"kind":"turn","turnId":"tb1"},"data":{"message":"Provider error","detail":"Overloaded"}}
+{"threadId":"thr_c","seq":4,"createdAt":1800000004000,"type":"item/started","scope":{"kind":"turn","turnId":"tc2"},"data":{"item":{"id":"s1","type":"search","query":"TODO","status":"pending"}}}
+{"threadId":"thr_b","seq":5,"createdAt":1800000005000,"type":"turn/completed","scope":{"kind":"turn","turnId":"tb1"},"data":{"status":"failed"}}
+{"threadId":"thr_c","seq":5,"createdAt":1800000006000,"type":"item/completed","scope":{"kind":"turn","turnId":"tc2"},"data":{"item":{"id":"s1","type":"search","query":"TODO","status":"completed"}}}
+{"threadId":"thr_c","seq":6,"createdAt":1800000008000,"type":"item/completed","scope":{"kind":"turn","turnId":"tc1"},"data":{"item":{"id":"a1","type":"toolCall","tool":"Agent","arguments":{"description":"Explore the repo"},"status":"completed"}}}
+{"threadId":"thr_c","seq":7,"createdAt":1800000009000,"type":"item/started","scope":{"kind":"turn","turnId":"tc1"},"data":{"item":{"id":"m1","type":"agentMessage","status":"pending"}}}
+{"threadId":"thr_c","seq":8,"createdAt":1800000010000,"type":"item/completed","scope":{"kind":"turn","turnId":"tc1"},"data":{"item":{"id":"m1","type":"agentMessage","status":"completed"}}}
+{"threadId":"thr_c","seq":9,"createdAt":1800000011000,"type":"system/thread/interrupted","scope":{"kind":"thread"},"data":{"reason":"manual-stop"}}
+{"threadId":"thr_c","seq":10,"createdAt":1800000012000,"type":"turn/completed","scope":{"kind":"turn","turnId":"tc1"},"data":{"status":"interrupted"}}

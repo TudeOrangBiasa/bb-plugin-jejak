@@ -23,6 +23,7 @@
   "files": [
     "dist",
     "server.ts",
+    "lib/gocore.ts",
     "store.ts",
     "trace.ts",
     "breakdown.ts",

@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { PHASES, turnStats } from "./breakdown.js";
 import { commandStats, compareTurns, threadTotals } from "./insights.js";
+import { analyzeGoCore, otlpTurnsGoCore, type GoAnalyzeOutput } from "./lib/gocore.js";
 import { parseHeaders, toOtlp } from "./otlp.js";
 import { commandsReport, compareReport, turnReport, turnsReport } from "./report.js";
 import { turnSnapshot } from "./snapshot.js";
@@ -333,7 +334,90 @@ export default function plugin(bb: BbPluginApi) {
       label: "Send every finished turn to the OTLP endpoint",
       default: false,
     },
+    goCore: {
+      type: "boolean",
+      label: "Use the bundled Go core for trace stats and OTLP payloads",
+      default: true,
+    },
   });
+
+  // Go core first when enabled, TypeScript on any failure (warn once per
+  // load). `store.ts` retains only folded turns, never raw events, so the
+  // Go paths here run over folded Turn[] (analyze / otlp-turns in
+  // lib/gocore.ts); event folding stays in trace.ts. A Go failure must
+  // never lose an export: otlpFor falls back to TS toOtlp, and the HTTP
+  // send path below is unchanged.
+  let goCoreWarned = false;
+  const warnGoCoreOnce = (cause: unknown): void => {
+    if (goCoreWarned) return;
+    goCoreWarned = true;
+    bb.log.warn(`agent-traces Go core unavailable, using TypeScript: ${errorMessage(cause)}`);
+  };
+  const goCoreEnabled = async (): Promise<boolean> => {
+    const { goCore } = await settings.get();
+    return goCore !== false;
+  };
+  const analyzeWithGo = async (
+    threads: ReadonlyArray<{ threadId: string; turns: readonly Turn[] }>,
+    now: number,
+    limit?: number,
+  ): Promise<GoAnalyzeOutput | null> => {
+    if (!(await goCoreEnabled())) return null;
+    try {
+      return await analyzeGoCore(threads, now, limit);
+    } catch (cause) {
+      warnGoCoreOnce(cause);
+      return null;
+    }
+  };
+  const otlpFor = async (
+    thread: Parameters<typeof toOtlp>[0],
+    turns: readonly Turn[],
+    now: number,
+  ) => {
+    if (await goCoreEnabled()) {
+      try {
+        return await otlpTurnsGoCore(thread, turns, now, VERSION);
+      } catch (cause) {
+        warnGoCoreOnce(cause);
+      }
+    }
+    return toOtlp(thread, turns, now, VERSION);
+  };
+  const commandStatsFor = async (
+    threads: ReadonlyArray<{ threadId: string; turns: readonly Turn[] }>,
+    now: number,
+    limit?: number,
+  ) => {
+    const analyzed = await analyzeWithGo(threads, now, limit);
+    return analyzed ? analyzed.commands : commandStats(threads, now, limit);
+  };
+  /** Turn summaries with Go turnStats when available, TS summarize otherwise. */
+  const summarizeList = async (
+    threadId: string,
+    turns: readonly Turn[],
+    now: number,
+  ): Promise<TraceResult["turns"]> => {
+    const analyzed = await analyzeWithGo([{ threadId, turns }], now);
+    const stats = analyzed?.threads[0]?.turnStats;
+    return turns.map((turn, index) => {
+      if (!stats || stats.length !== turns.length) return summarize(turn, now);
+      const { id, prompt, sender, start, end, status, requestSeq, firstSeq, lastSeq } = turn;
+      return {
+        ...stats[index],
+        id,
+        index: turn.index,
+        prompt,
+        sender,
+        start,
+        end,
+        status,
+        requestSeq,
+        firstSeq,
+        lastSeq,
+      };
+    });
+  };
 
   const signalTimers = new Map<string, ReturnType<typeof setTimeout>>();
   /** Finished threads' totals by the version the page last saw, so listing them again is free. */
@@ -396,7 +480,7 @@ export default function plugin(bb: BbPluginApi) {
     const turns = await Promise.all(
       turnIds.map((turnId) => turnWithChildren(threadId, turnId, peek)),
     );
-    return toOtlp(thread, turns, Date.now(), VERSION);
+    return otlpFor(thread, turns, Date.now());
   };
 
   const send = async (threadId: string, turnIds: readonly string[], peek = false) => {
@@ -483,7 +567,7 @@ export default function plugin(bb: BbPluginApi) {
       threadId: id,
       turns: await store.peekTurns(id).catch(() => [] as Turn[]),
     }));
-    return { threads: threads.length, rows: commandStats(threads, Date.now()) };
+    return { threads: threads.length, rows: await commandStatsFor(threads, Date.now()) };
   };
 
   bb.rpc.register(rpcContract, {
@@ -506,8 +590,8 @@ export default function plugin(bb: BbPluginApi) {
         projectId: thread.projectId,
         parentThreadId: thread.parentThreadId,
         generatedAt: now,
-        turns: turns.map((turn) => {
-          const summary = summarize(turn, now);
+        turns: (await summarizeList(threadId, turns, now)).map((summary, index) => {
+          const turn = turns[index];
           const end = turn.end ?? now;
           // Turn summaries leave child threads' traces unread; count when they started.
           summary.childThreads = spawned.filter((at) => at >= turn.start && at <= end).length;
@@ -538,10 +622,12 @@ export default function plugin(bb: BbPluginApi) {
           }
           let totals: ThreadTotalsRow;
           try {
+            const threadTurns = await store.peekTurns(threadId);
+            const analyzed = await analyzeWithGo([{ threadId, turns: threadTurns }], now);
             totals = {
               threadId,
               error: null,
-              ...threadTotals(await store.peekTurns(threadId), now),
+              ...(analyzed?.threads[0]?.totals ?? threadTotals(threadTurns, now)),
             };
           } catch (cause) {
             return { threadId, error: errorMessage(cause), ...threadTotals([], now) };
@@ -564,7 +650,7 @@ export default function plugin(bb: BbPluginApi) {
         return { scope, ...(await projectStats(threadId, threads ?? DEFAULT_PROJECT_THREADS)) };
       }
       const turns = await store.turns(threadId);
-      return { scope, threads: 1, rows: commandStats([{ threadId, turns }], Date.now()) };
+      return { scope, threads: 1, rows: await commandStatsFor([{ threadId, turns }], Date.now()) };
     },
     async compare({ threadId, a, b }) {
       const now = Date.now();
@@ -588,7 +674,7 @@ export default function plugin(bb: BbPluginApi) {
       return {
         fileName: `${base}.otlp.json`,
         mimeType: "application/json",
-        content: JSON.stringify(toOtlp(thread, [turn], Date.now(), VERSION), null, 2),
+        content: JSON.stringify(await otlpFor(thread, [turn], Date.now()), null, 2),
       };
     },
     sendTurn: ({ threadId, turnId }) => send(threadId, [turnId]),
@@ -658,7 +744,14 @@ export default function plugin(bb: BbPluginApi) {
             return {
               exitCode: 0,
               stdout: options.json
-                ? JSON.stringify({ ...summarize(full, now), spans: full.spans.length }, null, 2)
+                ? JSON.stringify(
+                    {
+                      ...(await summarizeList(threadId, [full], now))[0],
+                      spans: full.spans.length,
+                    },
+                    null,
+                    2,
+                  )
                 : turnReport(full, now, options.limit),
             };
           },
@@ -674,11 +767,7 @@ export default function plugin(bb: BbPluginApi) {
             return {
               exitCode: 0,
               stdout: options.json
-                ? JSON.stringify(
-                    turns.map((turn) => summarize(turn, now)),
-                    null,
-                    2,
-                  )
+                ? JSON.stringify(await summarizeList(threadId, turns, now), null, 2)
                 : turnsReport(turns, now),
             };
           },
@@ -706,7 +795,7 @@ export default function plugin(bb: BbPluginApi) {
               ? await projectStats(threadId, options.threads)
               : {
                   threads: 1,
-                  rows: commandStats(
+                  rows: await commandStatsFor(
                     [{ threadId, turns: await store.turns(threadId) }],
                     Date.now(),
                   ),
@@ -780,7 +869,7 @@ export default function plugin(bb: BbPluginApi) {
             const content =
               options.format === "html"
                 ? turnSnapshot(await store.info(threadId), full, Date.now(), Date.now())
-                : JSON.stringify(toOtlp(await store.info(threadId), [full], Date.now(), VERSION));
+                : JSON.stringify(await otlpFor(await store.info(threadId), [full], Date.now()));
             if (Buffer.byteLength(content, "utf8") > MAX_CLI_EXPORT_BYTES) {
               throw new PluginCliError("this turn is too large to print", {
                 code: "export_too_large",
@@ -840,7 +929,7 @@ export default function plugin(bb: BbPluginApi) {
             `the project's ${result.threads} most recent threads`,
           );
         }
-        return commandsReport(commandStats([{ threadId, turns }], now, 25), "this thread");
+        return commandsReport(await commandStatsFor([{ threadId, turns }], now, 25), "this thread");
       }
       const turn = pickTurn(turns, ref);
       if (!turn)
