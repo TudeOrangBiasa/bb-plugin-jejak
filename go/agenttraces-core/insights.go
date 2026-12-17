@@ -130,6 +130,22 @@ func signatureOfWords(words []string, depth int) string {
 }
 
 func signatureOf(span Span, byID map[string]Span) *string {
+	return signatureOfVisited(span, byID, map[string]bool{})
+}
+
+// signatureOfVisited adds a visited set keyed by span ID along the
+// launchedBy chain. TS signatureOf has no such guard and stack-
+// overflows on a launchedBy cycle (RangeError in node); production
+// folds point launchedBy at an earlier launcher, so acyclic chains
+// resolve exactly as TS. On a cycle the revisited span returns nil
+// to its immediate caller (a self-launch then yields the
+// "background task" fallback), a deliberate divergence from TS to
+// avoid a crash on crafted input.
+func signatureOfVisited(span Span, byID map[string]Span, visited map[string]bool) *string {
+	if visited[span.ID] {
+		return nil
+	}
+	visited[span.ID] = true
 	if !isToolCall(span) {
 		return nil
 	}
@@ -144,7 +160,7 @@ func signatureOf(span Span, byID map[string]Span) *string {
 		var source *string
 		if span.LaunchedBy != nil {
 			if launcher, ok := byID[*span.LaunchedBy]; ok {
-				source = signatureOf(launcher, byID)
+				source = signatureOfVisited(launcher, byID, visited)
 			}
 		}
 		if source != nil {
@@ -204,8 +220,8 @@ func commandStats(threads []threadTurns, now float64, limit int) []CommandStat {
 					continue
 				}
 				sig := signatureOf(span, byID)
-				if sig == nil {
-					continue
+				if sig == nil || *sig == "" {
+					continue // TS insights.ts accumulate(): falsy signature skipped
 				}
 				end := now
 				if span.End != nil {
@@ -254,8 +270,18 @@ func commandStats(threads []threadTurns, now float64, limit int) []CommandStat {
 		}
 		return rows[a].Count > rows[b].Count
 	})
-	if limit < len(rows) {
-		rows = rows[:limit]
+	// TS finalize() uses slice(0, limit): a negative limit drops
+	// that many rows from the end (slice(0, -5) on 7 rows keeps 2),
+	// it does not clamp to 0. Mirror that, floored at empty.
+	effective := limit
+	if effective < 0 {
+		effective = len(rows) + limit
+		if effective < 0 {
+			effective = 0
+		}
+	}
+	if effective < len(rows) {
+		rows = rows[:effective]
 	}
 	if rows == nil {
 		rows = []CommandStat{}

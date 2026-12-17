@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 )
@@ -95,8 +96,52 @@ func hexID(input string, bytes int) string {
 	return id
 }
 
+// jsRound mirrors JS Math.round: half toward +infinity, unlike Go
+// math.Round (half away from zero). math.Floor(x+0.5) is exact here:
+// for |x| >= 2^52, x+0.5 == x in float64 and the floor is x itself,
+// matching JS. Only finite values reach this via JSON inputs.
+func jsRound(x float64) float64 {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		return x
+	}
+	return math.Floor(x + 0.5)
+}
+
+// jsNumberString mirrors JS String(number) for the reachable range
+// (epoch-millisecond timestamps and small integers, plus the JS
+// exponential thresholds): shortest round-trip decimal, fixed notation
+// for 1e-6 <= |x| < 1e21, exponential with a JS-style exponent
+// (explicit sign, no leading zeros) outside it. Go's FormatFloat -1
+// shortest digits match the digits JS prints; values beyond float64
+// integer precision are never formatting-distinct here.
+func jsNumberString(f float64) string {
+	switch {
+	case math.IsNaN(f):
+		return "NaN"
+	case math.IsInf(f, 1):
+		return "Infinity"
+	case math.IsInf(f, -1):
+		return "-Infinity"
+	case f == 0:
+		return "0" // JS String(-0) === "0"
+	}
+	abs := math.Abs(f)
+	if abs >= 1e21 || abs < 1e-6 {
+		s := strconv.FormatFloat(f, 'e', -1, 64) // e.g. 1.23e+21, 1e-07
+		i := strings.IndexByte(s, 'e')
+		exp, _ := strconv.Atoi(s[i+1:])
+		sign := "+"
+		if exp < 0 {
+			sign = "-"
+			exp = -exp
+		}
+		return fmt.Sprintf("%se%s%d", s[:i], sign, exp)
+	}
+	return strconv.FormatFloat(f, 'f', -1, 64)
+}
+
 func nanos(ms float64) string {
-	return fmt.Sprintf("%d000000", int64(math.Round(ms)))
+	return jsNumberString(jsRound(ms)) + "000000"
 }
 
 type attrPair struct {
@@ -137,6 +182,9 @@ func buildAttributes(pairs []attrPair) []Attribute {
 	for _, p := range pairs {
 		switch p.kind {
 		case 1:
+			if p.s == "" {
+				continue // TS otlp.ts attributes(): empty string skipped
+			}
 			v := p.s
 			r := []rune(v)
 			if len(r) > 1000 {
@@ -144,7 +192,7 @@ func buildAttributes(pairs []attrPair) []Attribute {
 			}
 			out = append(out, Attribute{Key: p.key, Value: AnyValue{StringValue: &v}})
 		case 2:
-			v := fmt.Sprintf("%d", int64(math.Round(p.n)))
+			v := jsNumberString(jsRound(p.n))
 			out = append(out, Attribute{Key: p.key, Value: AnyValue{IntValue: &v}})
 		case 3:
 			v := p.b
@@ -176,7 +224,7 @@ func spanAttributes(span Span, now float64) []Attribute {
 	} else if isAgent {
 		op = "invoke_agent"
 	}
-	detail := attrPair{key: "bb.span.detail", kind: 1, s: span.Detail}
+	detail := aStr("bb.span.detail", span.Detail)
 	if span.Kind == "command" {
 		detail = attrPair{key: "bb.span.detail"}
 	}
@@ -299,8 +347,7 @@ func toOtlp(thread threadInfo, turns []Turn, now float64, version string) OtlpTr
 }
 
 func formatMs(f float64) string {
-	if f == float64(int64(f)) {
-		return fmt.Sprintf("%d", int64(f))
-	}
-	return fmt.Sprintf("%v", f)
+	// TS otlp.ts interpolates segment.start into the phase span id,
+	// which is JS String(number); Go %v would use %g exponent form.
+	return jsNumberString(f)
 }

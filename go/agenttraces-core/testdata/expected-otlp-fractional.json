@@ -1,0 +1,125 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "bb"
+            }
+          },
+          {
+            "key": "bb.thread.id",
+            "value": {
+              "stringValue": "thr_test"
+            }
+          },
+          {
+            "key": "bb.thread.title",
+            "value": {
+              "stringValue": "Demo"
+            }
+          },
+          {
+            "key": "bb.project.id",
+            "value": {
+              "stringValue": "proj_1"
+            }
+          },
+          {
+            "key": "bb.provider.id",
+            "value": {
+              "stringValue": "claude-code"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "bb-plugin-agent-traces",
+            "version": "1.0.0"
+          },
+          "spans": [
+            {
+              "traceId": "2751ad5ff2cedca395755347e8ca2cc3",
+              "spanId": "7ca75aa8b1489048",
+              "name": "turn #1",
+              "kind": 1,
+              "startTimeUnixNano": "1800000000001000000",
+              "endTimeUnixNano": "1800000010001000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "bb.turn.id",
+                  "value": {
+                    "stringValue": "t1"
+                  }
+                },
+                {
+                  "key": "bb.turn.index",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "bb.turn.prompt",
+                  "value": {
+                    "stringValue": "hi"
+                  }
+                },
+                {
+                  "key": "bb.turn.status",
+                  "value": {
+                    "stringValue": "completed"
+                  }
+                }
+              ],
+              "status": {
+                "code": 0
+              }
+            },
+            {
+              "traceId": "2751ad5ff2cedca395755347e8ca2cc3",
+              "spanId": "5f720a836e4208c4",
+              "parentSpanId": "7ca75aa8b1489048",
+              "name": "chat model",
+              "kind": 1,
+              "startTimeUnixNano": "1800000000001000000",
+              "endTimeUnixNano": "1800000010001000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "bb.phase",
+                  "value": {
+                    "stringValue": "model"
+                  }
+                },
+                {
+                  "key": "bb.inferred",
+                  "value": {
+                    "boolValue": true
+                  }
+                }
+              ],
+              "status": {
+                "code": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

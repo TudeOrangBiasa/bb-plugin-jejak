@@ -1,0 +1,19 @@
+{
+  "durationMs": 10000,
+  "phases": {
+    "waiting": 0,
+    "startup": 0,
+    "compaction": 0,
+    "tools": 2000,
+    "subagents": 0,
+    "writing": 0,
+    "thinking": 0,
+    "model": 8000
+  },
+  "modelMs": 8000,
+  "toolCalls": 1,
+  "subagents": 0,
+  "childThreads": 0,
+  "errors": 0,
+  "subagentTokens": null
+}

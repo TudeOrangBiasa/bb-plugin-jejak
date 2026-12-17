@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -85,6 +86,28 @@ func optInt(flags flagSet, name string, def int) (int, error) {
 	return n, nil
 }
 
+// maxStdinBytes bounds analyze / otlp-turns stdin. The shim
+// (lib/gocore.ts GO_CORE_MAX_INPUT_BYTES) enforces the same bound
+// before spawning; this is the binary-side backstop so a direct
+// invocation cannot buffer unbounded input. Package var so tests
+// can shrink it.
+var maxStdinBytes int64 = 64 << 20
+
+func readBoundedStdin(r io.Reader) ([]byte, error) {
+	// Pre-size once at the cap: io.ReadAll on a LimitReader would
+	// double-grow past the limit while probing for the extra byte.
+	// (Cap is a fixed 64 MiB default; tests shrink it, never grow it.)
+	var buf bytes.Buffer
+	buf.Grow(int(maxStdinBytes + 1))
+	if _, err := io.Copy(&buf, io.LimitReader(r, maxStdinBytes+1)); err != nil {
+		return nil, err
+	}
+	if int64(buf.Len()) > maxStdinBytes {
+		return nil, fmt.Errorf("stdin input exceeds %d byte limit", maxStdinBytes)
+	}
+	return buf.Bytes(), nil
+}
+
 func writeJSON(v any) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetEscapeHTML(false)
@@ -163,7 +186,7 @@ func run(args []string) error {
 		}
 		return writeJSON(out)
 	case "analyze":
-		raw, err := io.ReadAll(os.Stdin)
+		raw, err := readBoundedStdin(os.Stdin)
 		if err != nil {
 			return err
 		}
@@ -173,7 +196,7 @@ func run(args []string) error {
 		}
 		return writeJSON(analyzeTurns(in))
 	case "otlp-turns":
-		raw, err := io.ReadAll(os.Stdin)
+		raw, err := readBoundedStdin(os.Stdin)
 		if err != nil {
 			return err
 		}

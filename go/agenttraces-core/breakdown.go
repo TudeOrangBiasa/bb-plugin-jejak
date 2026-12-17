@@ -179,7 +179,13 @@ func laneBreakdown(turn Turn, lane *string, now float64) ([]Segment, PhaseTotals
 		at := edges[index].at
 		emit(at)
 		for index < len(edges) && edges[index].at == at {
-			counts[edges[index].rank] += edges[index].delta
+			// Unknown activity kinds get rank -1 (PHASES.indexOf).
+			// TS writes counts[-1], a stray property findIndex over
+			// 0..len-1 never sees, so the interval has no effect;
+			// mirror that instead of indexing counts[-1].
+			if edges[index].rank >= 0 {
+				counts[edges[index].rank] += edges[index].delta
+			}
 			index++
 		}
 	}

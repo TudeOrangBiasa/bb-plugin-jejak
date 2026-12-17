@@ -38,6 +38,13 @@ export const GO_FOLD_TIMEOUT_MS = 15_000;
 export const GO_OTLP_TIMEOUT_MS = 15_000;
 /** Folded-turn JSON plus OTLP output can run to MiBs; keep above that. */
 export const GO_CORE_MAX_BUFFER = 16 * 1024 * 1024;
+/**
+ * Max serialized stdin bytes sent to the binary. Same bound as the Go
+ * side (`maxStdinBytes` in main.go, which exits 2 over it); enforced
+ * here before spawn so oversized folds fall back to TS without paying
+ * spawn or buffer costs.
+ */
+export const GO_CORE_MAX_INPUT_BYTES = 64 * 1024 * 1024;
 /** Stderr retained for diagnostics; excess drains. */
 const STDERR_RETAIN_BYTES = 64 * 1024;
 /** Grace after SIGTERM before SIGKILL escalation. */
@@ -121,6 +128,11 @@ function parseGoCoreOutput<T>(args: string[], stdout: string): T {
  * SIGTERM-to-SIGKILL escalation enforced by hand (ballast pattern).
  */
 async function runGoCoreWithStdin<T>(args: string[], input: string, timeoutMs: number): Promise<T> {
+  if (Buffer.byteLength(input, "utf8") > GO_CORE_MAX_INPUT_BYTES) {
+    throw new GoCoreError(
+      `agenttraces-core ${args[0] ?? ""} input exceeds ${GO_CORE_MAX_INPUT_BYTES} byte limit`,
+    );
+  }
   const bin = resolveGoCoreBin();
   const stdout = await new Promise<string>((resolvePromise, rejectPromise) => {
     const child = spawn(bin, args, { stdio: ["pipe", "pipe", "pipe"] });
