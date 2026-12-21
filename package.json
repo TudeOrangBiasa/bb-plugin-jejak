@@ -1,24 +1,26 @@
 {
-  "name": "bb-plugin-agent-traces",
+  "name": "bb-plugin-jejak",
   "version": "1.0.0",
-  "private": true,
-  "description": "See where an agent's time goes: a waterfall of every turn's commands, tool calls, and subagents.",
+  "description": "See where an agent's time goes: a waterfall of every turn's commands, tool calls, subagents, and child threads.",
   "keywords": [
     "bb-plugin",
+    "bb",
     "performance",
     "subagents",
     "trace",
-    "waterfall"
+    "waterfall",
+    "opentelemetry",
+    "otlp",
+    "timing"
   ],
-  "homepage": "https://github.com/charpeni/bb-plugins/tree/main/plugins/agent-traces#readme",
+  "homepage": "https://github.com/TudeOrangBiasa/bb-plugin-jejak#readme",
   "bugs": {
-    "url": "https://github.com/charpeni/bb-plugins/issues"
+    "url": "https://github.com/TudeOrangBiasa/bb-plugin-jejak/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/charpeni/bb-plugins.git",
-    "directory": "plugins/agent-traces"
+    "url": "git+https://github.com/TudeOrangBiasa/bb-plugin-jejak.git"
   },
   "files": [
     "dist",
@@ -45,7 +47,12 @@
     "ui.tsx",
     "assets",
     "skills",
-    "README.md"
+    "README.md",
+    "screenshots",
+    "PLUGIN_OVERVIEW.md",
+    "CREDITS.md",
+    "LICENSE",
+    "docs"
   ],
   "type": "module",
   "scripts": {
@@ -72,18 +79,27 @@
     "bbPluginSdk": ">=0.6.79"
   },
   "bb": {
-    "name": "Agent Traces",
-    "description": "See where an agent's time goes: a waterfall of every turn's commands, tool calls, and subagents.",
+    "name": "Jejak",
+    "description": "See where an agent's time went: every turn, command, tool call, subagent, and child thread on one timeline.",
     "branding": {
-      "icon": "./assets/agent-traces.svg",
+      "icon": "./assets/jejak.svg",
       "experimental_icons": {
-        "waterfall": "./assets/agent-traces.svg"
+        "waterfall": "./assets/jejak.svg"
       }
     },
     "server": "./server.ts",
     "app": "./app.tsx",
     "skills": [
       "skills"
+    ]
+  },
+  "bbMarketplace": {
+    "category": "thread-content",
+    "secondaryCategories": [
+      "plugin-development"
+    ],
+    "screenshots": [
+      "./screenshots/jejak-trace.png"
     ]
   }
 }

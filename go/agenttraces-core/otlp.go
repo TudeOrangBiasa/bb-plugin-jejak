@@ -341,7 +341,7 @@ func toOtlp(thread threadInfo, turns []Turn, now float64, version string) OtlpTr
 		aOptStr("bb.provider.id", thread.ProviderID),
 	})
 	out.ResourceSpans[0].ScopeSpans = []scopeSpan{{Spans: spans}}
-	out.ResourceSpans[0].ScopeSpans[0].Scope.Name = "bb-plugin-agent-traces"
+	out.ResourceSpans[0].ScopeSpans[0].Scope.Name = "bb-plugin-jejak"
 	out.ResourceSpans[0].ScopeSpans[0].Scope.Version = version
 	return out
 }

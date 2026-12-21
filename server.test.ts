@@ -69,7 +69,7 @@ function createWorld() {
   };
   thread("thr_a");
   const host = createFakePluginHost({
-    pluginId: "agent-traces",
+    pluginId: "jejak",
     sdk: {
       subscribe: (args: { callback: ChangeCallback }) => {
         onChange = args.callback;
@@ -164,7 +164,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Agent Traces server", () => {
+describe("Jejak server", () => {
   it("returns turn summaries with phases, and spans for the requested turn", async () => {
     const world = createWorld();
     seedTurn(world, "t1", 2);
@@ -359,7 +359,7 @@ describe("Agent Traces server", () => {
     expect(missing.exitCode).not.toBe(0);
 
     const tool = await world.host.harness.behavior.callAgentTool(
-      "agent_traces",
+      "jejak_trace",
       { view: "turns" },
       { threadId: "thr_a" },
     );

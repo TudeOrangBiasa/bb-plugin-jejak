@@ -44,7 +44,7 @@ interface ListOptions {
   hidden: boolean;
 }
 
-const OPTIONS_KEY = "agent-traces.traces.list";
+const OPTIONS_KEY = "jejak.traces.list";
 const optionListeners = new Set<() => void>();
 let listOptions: ListOptions = readListOptions();
 
@@ -866,6 +866,6 @@ export function useTracesPageTitle({ subPath }: PluginNavPanelProps): Experiment
           { label: leaf },
         ]
       : [{ label: title }],
-    windowTitle: `${leaf ? `${leaf} · ` : ""}${title} · Traces`,
+    windowTitle: `${leaf ? `${leaf} · ` : ""}${title} · Jejak`,
   };
 }

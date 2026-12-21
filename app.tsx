@@ -42,9 +42,9 @@ function TracePanel({ threadId, params }: { threadId: string; params: unknown })
 export default definePluginApp((app) => {
   app.slots.navPanel({
     id: "traces",
-    title: "Traces",
+    title: "Jejak",
     // Declared in package.json under bb.branding.experimental_icons.
-    icon: "agent-traces/waterfall",
+    icon: "jejak/waterfall",
     path: TRACES_PATH,
     component: TracesPage,
     headerContent: TracesHeader,
@@ -56,7 +56,7 @@ export default definePluginApp((app) => {
     availability: "action",
     id: "trace",
     title: "Trace",
-    icon: "agent-traces/waterfall",
+    icon: "jejak/waterfall",
     tooltip: "See where this thread's time went",
     layout: "flush",
     component: TracePanel,
@@ -64,7 +64,7 @@ export default definePluginApp((app) => {
   app.slots.messageAction({
     id: "trace-turn",
     title: "Trace this turn",
-    icon: "agent-traces/waterfall",
+    icon: "jejak/waterfall",
     run: ({ message, openPanel }) => {
       openPanel({
         actionId: "trace",
@@ -75,7 +75,7 @@ export default definePluginApp((app) => {
   });
   app.commands.register({
     id: "open-trace",
-    title: "Agent Traces: open this thread's trace",
+    title: "Jejak: open this thread's trace",
     isAvailable: ({ threadId }) => threadId !== null,
     run: ({ openPanel }) => {
       openPanel({ actionId: "trace" });

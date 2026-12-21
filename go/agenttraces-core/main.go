@@ -1,4 +1,4 @@
-// agenttraces-core: CLI for the agent-traces pure fold/OTLP core.
+// agenttraces-core: CLI for the jejak pure fold/OTLP core.
 // No network, no SDK, no writes outside stdout.
 package main
 

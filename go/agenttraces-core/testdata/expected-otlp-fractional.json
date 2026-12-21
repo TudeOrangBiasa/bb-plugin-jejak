@@ -38,7 +38,7 @@
       "scopeSpans": [
         {
           "scope": {
-            "name": "bb-plugin-agent-traces",
+            "name": "bb-plugin-jejak",
             "version": "1.0.0"
           },
           "spans": [
